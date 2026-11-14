@@ -27,3 +27,7 @@ class AppointmentOut(BaseModel):
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class AppointmentReschedule(BaseModel) :
+    new_slot_id: int  = Field(gt = 0)

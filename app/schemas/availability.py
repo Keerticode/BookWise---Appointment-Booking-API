@@ -22,4 +22,4 @@ class AvailabilityUpdate(BaseModel):
     def validate_time(self):
         if self.end_time <= self.start_time:
             raise ValueError("End time must be after start time")
-        return self    
+        return self

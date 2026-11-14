@@ -4,6 +4,7 @@ from sqlalchemy.sql.sqltypes import TIMESTAMP
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 
+
 class Appointments(Base) :
     __tablename__ = "appointments"
 
@@ -27,4 +28,4 @@ class Appointments(Base) :
     )
 
     customer = relationship("User")
-    slot = relationship("AvailabilitySlot")
+    slot = relationship("Availabilities")
