@@ -1,9 +1,11 @@
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
+from datetime import datetime, timezone
 
 from app.models.appointment import Appointments
 from app.models.availability import Availabilities
 from app.models.services import Service
+
 
 def create_appointment(db: Session, slot_id: int, customer_id: int):
 
@@ -130,6 +132,12 @@ def cancel_appointment(db, appointment_id : int, current_user) :
             .first()
         )
 
+        if slot.start_time <= datetime.now(timezone.utc):
+            raise HTTPException(
+                status_code = status.HTTP_400_BAD_REQUEST,
+                detail="Cannot cancel an appointment after it has started"
+            )
+
         existing_appointment.status = "cancelled"
         slot.is_available = True
 
@@ -181,6 +189,12 @@ def reschedule_appointment(db : Session, appointment_id : int, new_slot_id: int,
         old_slot = next(s for s in slots if s.id == old_slot_id)
         new_slot = next(s for s in slots if s.id == new_slot_id)
 
+        if old_slot.start_time <= datetime.now(timezone.utc) :
+            raise HTTPException(status_code = status.HTTP_400_BAD_REQUEST, detail = "Cannot reschedule an appointment after it has started")
+
+        if new_slot.start_time <= datetime.now(timezone.utc) :
+            raise HTTPException(status_code = status.HTTP_400_BAD_REQUEST, detail = "Cannot reschedule in the past")
+
         if not new_slot.is_available :
             raise HTTPException(status_code = status.HTTP_400_BAD_REQUEST, detail = "New slot is already booked")
 
@@ -196,4 +210,63 @@ def reschedule_appointment(db : Session, appointment_id : int, new_slot_id: int,
 
     except :
         db.rollback
+        raise
+
+
+def complete_appointment(db: Session, appointment_id: int, provider_id: int) :
+    try : 
+        existing_appointment = (
+            db.query(Appointments)
+            .filter(Appointments.id == appointment_id)
+            .with_for_update()
+            .first()
+        )
+
+        if existing_appointment is None :
+            raise HTTPException(status_code = status.HTTP_404_NOT_FOUND, detail = "Appointment not found")
+
+        service_provider = (
+            db.query(Service.provider_id)
+            .join(
+                Availabilities,
+                Service.id == Availabilities.service_id
+            )
+            .filter(
+                Availabilities.id == existing_appointment.slot_id
+            )
+            .scalar()
+        )
+
+        if service_provider != provider_id :
+            raise HTTPException(status_code = status.HTTP_400_BAD_REQUEST, detail = "You are not authorized to update this appointment")
+
+        slot = (
+            db.query(Availabilities)
+            .filter(Availabilities.id == existing_appointment.slot_id)
+            .with_for_update()
+            .first()
+        )
+
+        if slot.end_time > datetime.now(timezone.utc) :
+            raise HTTPException(
+                status_code = status.HTTP_400_BAD_REQUEST, 
+                detail = "Appointment cannot be completed before its scheduled end time"
+            )
+
+        if existing_appointment.status != "booked":
+            raise HTTPException(
+                status_code=400,
+                detail="Only booked appointments can be completed"
+            )
+
+        existing_appointment.status = "completed"
+
+        db.commit()
+        db.refresh(existing_appointment)
+
+        return existing_appointment
+
+    except :
+
+        db.rollback()
         raise

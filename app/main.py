@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.routers import users, services, appointments, availability
+from app.routers import users, services, appointments, availability, working_hours
 
 app = FastAPI()
 
@@ -9,6 +9,7 @@ app.include_router(users.router)
 app.include_router(services.router)
 app.include_router(appointments.router)
 app.include_router(availability.router)
+app.include_router(working_hours.router)
 
 @app.get("/")
 def root() :

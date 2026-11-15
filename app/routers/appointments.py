@@ -14,11 +14,7 @@ router = APIRouter(
 
 
 @router.post("/", status_code=status.HTTP_201_CREATED)
-def create_appointment(
-    booking: appointment.AppointmentCreate,
-    db: Session = Depends(database.get_db),
-    current_user=Depends(tokens.get_current_user)
-):
+def create_appointment(booking: appointment.AppointmentCreate, db: Session = Depends(database.get_db), current_user=Depends(tokens.get_current_user)) :
 
     if current_user.role != "customer":
         raise HTTPException(
@@ -74,7 +70,7 @@ def reschedule_appointment(appointment_id: int, booking: appointment.Appointment
     
     if current_user.role != "customer":
         raise HTTPException(
-            status_code=403,
+            status_code = status.HTTP_403_FORBIDDEN,
             detail="Only customers can reschedule appointments"
         )
 
@@ -83,4 +79,20 @@ def reschedule_appointment(appointment_id: int, booking: appointment.Appointment
         appointment_id=appointment_id,
         customer_id=current_user.id,
         new_slot_id=booking.new_slot_id
+    )
+
+
+@router.patch("/{appointment_id}/complete", response_model=appointment.AppointmentOut)
+def complete_appointment(appointment_id: int, db: Session = Depends(database.get_db), current_user=Depends(tokens.get_current_user)) :
+
+    if current_user.role != "provider":
+        raise HTTPException(
+            status_code = status.HTTP_403_FORBIDDEN,
+            detail="Only providers can complete appointments"
+        )
+
+    return booking_service.complete_appointment(
+        db=db,
+        appointment_id=appointment_id,
+        provider_id=current_user.id
     )
