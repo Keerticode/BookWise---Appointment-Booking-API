@@ -11,6 +11,8 @@ from app.models import users
 from app.models import services
 from app.models import availability
 from app.models import appointment
+from app.models import working_hours
+from app.models import availability_override
 
 from app.config import settings
 
